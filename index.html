@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ultimate Performance OS</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+body { font-family: 'Inter', sans-serif; background-color: #000; color: #fff; -webkit-font-smoothing: antialiased; }
+.glass { background: rgba(255, 255, 255, 0.03); backdrop-filter: blur(15px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 28px; }
+.cell { min-width: 28px; height: 28px; border-radius: 8px; border: 1px solid #222; cursor: pointer; transition: 0.3s; flex-shrink: 0; }
+.cell-green { background: #32D74B; border-color: #32D74B; box-shadow: 0 0 15px rgba(50, 215, 75, 0.3); }
+.cell-yellow { background: #FFD60A; border-color: #FFD60A; box-shadow: 0 0 15px rgba(255, 214, 10, 0.3); }
+.cell-red { background: #FF453A; border-color: #FF453A; box-shadow: 0 0 15px rgba(255, 69, 58, 0.3); }
+.cell-purple { background: #BF5AF2; border-color: #BF5AF2; }
+.scroll-row { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 10px; -webkit-overflow-scrolling: touch; }
+.scroll-row::-webkit-scrollbar { display: none; }
+.habit-label { min-width: 110px; font-size: 12px; font-weight: 800; color: #777; text-transform: uppercase; }
+
+/* Кольца активности */
+.ring-container { position: relative; width: 60px; height: 60px; }
+svg circle { fill: none; stroke-width: 6; stroke-linecap: round; transform: rotate(-90deg); transform-origin: 50% 50%; transition: stroke-dashoffset 0.5s; }
+
+/* Сетка календаря */
+.calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
+.cal-day { min-height: 110px; padding: 10px; border: 1px solid #111; border-radius: 16px; transition: 0.2s; }
+.cal-day:hover { background: rgba(255,255,255,0.02); }
+.frog-input { background: rgba(50, 215, 75, 0.1); border-radius: 6px; color: #32D74B; font-size: 10px; font-weight: 900; padding: 4px; width: 100%; border: none; outline: none; margin-bottom: 5px; text-transform: uppercase; }
+textarea { background: transparent; width: 100%; height: 50px; border: none; outline: none; color: #999; font-size: 11px; resize: none; }
+</style>
+</head>
+<body class="p-4 md:p-10">
+
+<header class="mb-10 grid md:grid-cols-2 gap-6 items-center">
+<div class="flex items-center gap-6">
+<div>
+<h1 class="text-4xl font-black italic uppercase leading-none tracking-tighter">OS / <span id="current-month-display" class="text-[#32D74B]">MAY</span></h1>
+<select id="month-selector" onchange="changeMonth()" class="bg-transparent text-[10px] font-bold text-gray-500 uppercase outline-none cursor-pointer mt-2">
+<option value="4">May 2026</option>
+<option value="5">June 2026</option>
+<option value="6">July 2026</option>
+</select>
+</div>
+<div class="flex gap-2">
+<div class="ring-container"><svg width="60" height="60"><circle cx="30" cy="30" r="25" stroke="#111"/><circle id="ring-sport" cx="30" cy="30" r="25" stroke="#32D74B" stroke-dasharray="157" stroke-dashoffset="157"/></svg></div>
+<div class="ring-container"><svg width="60" height="60"><circle cx="30" cy="30" r="25" stroke="#111"/><circle id="ring-habits" cx="30" cy="30" r="25" stroke="#BF5AF2" stroke-dasharray="157" stroke-dashoffset="157"/></svg></div>
+</div>
+</div>
+
+<div class="glass p-4 flex justify-between items-center">
+<div>
+<div class="text-[9px] font-black text-gray-500 uppercase tracking-widest">Passive Income Goal</div>
+<div class="text-xl font-black italic">10,000 <span class="text-[12px] text-[#32D74B]">RUB</span></div>
+<div class="w-full bg-[#111] h-1 rounded-full mt-2"><div id="finance-progress" class="bg-[#32D74B] h-1 rounded-full" style="width: 45%"></div></div>
+</div>
+<button onclick="togglePortfolio()" id="portfolio-btn" class="bg-[#222] text-[9px] font-black px-4 py-2 rounded-full hover:bg-[#32D74B] hover:text-black transition uppercase">Portfolio Rev</button>
+</div>
+</header>
+
+<div class="grid lg:grid-cols-12 gap-8">
+<section class="lg:col-span-5 space-y-6">
+<div class="glass p-6">
+<h2 class="text-xs font-black uppercase mb-8 tracking-widest text-gray-400">Core Disciplines</h2>
+<div id="habit-tracker" class="space-y-6"></div>
+</div>
+</section>
+
+<section class="lg:col-span-7 space-y-6">
+<div class="glass p-6">
+<h2 class="text-xs font-black uppercase mb-8 tracking-widest text-gray-400">Monthly Architecture</h2>
+<div class="calendar-grid" id="calendar">
+</div>
+<div class="mt-8 border-t border-white/5 pt-6">
+<h3 class="text-[10px] font-black uppercase text-[#32D74B] mb-3">Weekly Reflection</h3>
+<textarea class="w-full !h-20 glass p-4 rounded-xl text-sm" placeholder="Что сделало меня сильнее на этой неделе?"></textarea>
+</div>
+</div>
+</section>
+</div>
+
+<script>
+const monthNames = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+let currentYear = 2026;
+let currentMonth = parseInt(localStorage.getItem('selectedMonth')) || 4; // Default May
+
+const habitList = [
+{ id: 'gym', name: 'Gym Matrix', type: 'triple', cat: 'sport' },
+{ id: 'water', name: 'Water (2L)', type: 'simple', cat: 'habits' },
+{ id: 'plank', name: 'Plank', type: 'simple', cat: 'sport' },
+{ id: 'friends', name: 'Social', type: 'simple', cat: 'habits' },
+{ id: 'travel', name: 'Travel', type: 'travel', cat: 'habits' },
+{ id: 'epilation', name: 'Self-Care', type: 'simple', cat: 'habits' },
+{ id: 'learning', name: 'Education', type: 'simple', cat: 'habits' },
+{ id: 'sleep', name: 'Sleep 7h+', type: 'simple', cat: 'habits' },
+{ id: 'detox', name: 'Digital Detox', type: 'simple', cat: 'habits' },
+{ id: 'custom1', name: 'Goal 01', type: 'simple', editable: true, cat: 'habits' },
+{ id: 'mood', name: 'Mood', type: 'triple', cat: 'habits' }
+];
+
+function init() {
+renderHabits();
+renderCalendar();
+loadAllData();
+updateRings();
+document.getElementById('current-month-display').innerText = monthNames[currentMonth];
+document.getElementById('month-selector').value = currentMonth;
+}
+
+function renderHabits() {
+const container = document.getElementById('habit-tracker');
+container.innerHTML = '';
+habitList.forEach(h => {
+const row = document.createElement('div');
+row.className = 'space-y-2';
+let name = localStorage.getItem(`label-${h.id}`) || h.name;
+let label = h.editable ? `<input type="text" id="label-${h.id}" onchange="saveHabitName('${h.id}')" value="${name}" class="bg-transparent habit-label outline-none border-b border-white/5">` : `<div class="habit-label">${name}</div>`;
+row.innerHTML = `${label}<div class="scroll-row" id="row-${h.id}" data-type="${h.type}" data-cat="${h.cat}">${Array.from({length: 31}, (_, i) => `<div class="cell" id="cell-${currentMonth}-${h.id}-${i+1}" data-day="${i+1}" data-state="0"></div>`).join('')}</div>`;
+container.appendChild(row);
+});
+}
+
+function renderCalendar() {
+const cal = document.getElementById('calendar');
+cal.innerHTML = ['MON','TUE','WED','THU','FRI','SAT','SUN'].map(d => `<div class="text-[9px] font-black text-gray-700 text-center uppercase">${d}</div>`).join('');
+
+const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+const offset = firstDay === 0 ? 6 : firstDay - 1;
+const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+for(let i=0; i<offset; i++) cal.innerHTML += `<div class="cal-day opacity-5"></div>`;
+for(let i=1; i<=daysInMonth; i++) {
+cal.innerHTML += `<div class="cal-day glass">
+<div class="flex justify-between items-center mb-1">
+<span class="day-num">${i}</span>
+<input type="text" id="frog-${currentMonth}-${i}" oninput="saveData()" class="frog-input" placeholder="FROG">
+</div>
+<textarea id="note-${currentMonth}-${i}" oninput="saveData()" placeholder="Agenda..."></textarea>
+</div>`;
+}
+}
+
+function changeMonth() {
+currentMonth = parseInt(document.getElementById('month-selector').value);
+localStorage.setItem('selectedMonth', currentMonth);
+init();
+}
+
+// STORAGE LOGIC
+function saveData() {
+const data = { habits: {}, notes: {}, frogs: {}, portfolio: localStorage.getItem('portfolio') };
+document.querySelectorAll('.cell').forEach(c => { if(c.id) data.habits[c.id] = { state: c.dataset.state, cls: c.className } });
+document.querySelectorAll('textarea').forEach(t => { if(t.id) data.notes[t.id] = t.value });
+document.querySelectorAll('.frog-input').forEach(f => { if(f.id) data.frogs[f.id] = f.value });
+localStorage.setItem(`db_${currentYear}_${currentMonth}`, JSON.stringify(data));
+updateRings();
+}
+
+function loadAllData() {
+const data = JSON.parse(localStorage.getItem(`db_${currentYear}_${currentMonth}`) || '{}');
+if(data.habits) Object.keys(data.habits).forEach(id => {
+let el = document.getElementById(id);
+if(el) { el.dataset.state = data.habits[id].state; el.className = data.habits[id].cls; }
+});
+if(data.notes) Object.keys(data.notes).forEach(id => { let el = document.getElementById(id); if(el) el.value = data.notes[id]; });
+if(data.frogs) Object.keys(data.frogs).forEach(id => { let el = document.getElementById(id); if(el) el.value = data.frogs[id]; });
+
+if(localStorage.getItem('portfolio') === 'true') document.getElementById('portfolio-btn').classList.add('bg-[#32D74B]', 'text-black');
+}
+
+function saveHabitName(id) {
+localStorage.setItem(`label-${id}`, document.getElementById(`label-${id}`).value);
+}
+
+function togglePortfolio() {
+const btn = document.getElementById('portfolio-btn');
+const isActive = btn.classList.toggle('bg-[#32D74B]');
+btn.classList.toggle('text-black');
+localStorage.setItem('portfolio', isActive);
+}
+
+function updateRings() {
+const today = new Date().getDate();
+const cells = document.querySelectorAll(`[data-day="${today}"]`);
+let sportDone = 0, sportTotal = 0, habitDone = 0, habitTotal = 0;
+
+cells.forEach(c => {
+const cat = c.parentElement.dataset.cat;
+const active = c.classList.contains('cell-green') || c.classList.contains('cell-yellow') || c.classList.contains('cell-red');
+if(cat === 'sport') { sportTotal++; if(active) sportDone++; }
+else { habitTotal++; if(active) habitDone++; }
+});
+
+const setRing = (id, percent) => {
+const offset = 157 - (157 * percent);
+document.getElementById(id).style.strokeDashoffset = offset;
+};
+setRing('ring-sport', sportTotal ? sportDone/sportTotal : 0);
+setRing('ring-habits', habitTotal ? habitDone/habitTotal : 0);
+}
+
+document.addEventListener('click', (e) => {
+if (e.target.classList.contains('cell')) {
+const cell = e.target;
+const type = cell.parentElement.dataset.type;
+let state = parseInt(cell.dataset.state);
+if (type === 'simple') cell.classList.toggle('cell-green');
+else if (type === 'travel') cell.classList.toggle('cell-purple');
+else if (type === 'triple') {
+cell.classList.remove('cell-green', 'cell-yellow', 'cell-red');
+state = (state + 1) % 4;
+cell.dataset.state = state;
+if (state === 1) cell.classList.add('cell-green');
+if (state === 2) cell.classList.add('cell-yellow');
+if (state === 3) cell.classList.add('cell-red');
+}
+saveData();
+}
+});
+
+window.onload = init;
+</script>
+</body>
+</html>
